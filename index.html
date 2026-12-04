@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Input Retur</title>
+<title>Input Retur 4.20</title>
 <style>
   :root {
     --bg: #f4f5f2; --card: #ffffff; --ink: #1c2420; --muted: #66706a; --line: #d9ddd7;
@@ -45,6 +45,11 @@
   .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px 16px; }
   .bar-in { max-width: 720px; margin: 0 auto; display: flex; gap: 10px; justify-content: space-between; }
   #err { margin: 0 0 16px; padding: 12px 14px; border-radius: 6px; background: var(--err-bg); color: var(--bad); display: none; }
+  #pinBox { display: flex; gap: 8px; align-items: end; }
+  #pinBox > div { flex: 1; }
+  #pinStatus { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  #app:disabled { opacity: .45; }
+  fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   .modal { position: fixed; inset: 0; background: var(--shade); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
   .modal.open { display: flex; }
   .box { background: var(--card); border-radius: 10px; padding: 24px; width: 100%; max-width: 360px; text-align: center; }
@@ -58,8 +63,22 @@
 <body>
 <main>
   <h1>Input retur</h1>
+  <fieldset>
+    <legend>Access PIN</legend>
+    <div id="pinBox">
+      <div>
+        <label for="pin">Masukkan PIN untuk membuka form</label>
+        <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+      </div>
+      <button type="button" id="pinBtn" class="primary">Buka</button>
+      <button type="button" id="lockBtn" style="display:none">Kunci</button>
+    </div>
+    <p id="pinStatus">Form terkunci.</p>
+  </fieldset>
+
   <div id="err" role="alert"></div>
 
+  <fieldset class="plain" id="app" disabled>
   <fieldset>
     <legend>Pesanan</legend>
     <div class="grid">
@@ -74,7 +93,6 @@
         <label for="marketplace">Marketplace</label>
         <select id="marketplace">
           <option>Shopee</option><option>Tokopedia</option><option>TikTok Shop</option>
-          <option>Lazada</option><option>Blibli</option>
         </select>
       </div>
       <div>
@@ -93,11 +111,12 @@
     <div id="items"></div>
     <button type="button" id="addItem" style="margin-top:14px">+ Tambah barang</button>
   </fieldset>
+  </fieldset>
 </main>
 
 <div class="bar"><div class="bar-in">
-  <button type="button" id="reset">Kosongkan</button>
-  <button type="button" id="save" class="primary">Simpan retur</button>
+  <button type="button" id="reset" class="needpin" disabled>Kosongkan</button>
+  <button type="button" id="save" class="primary" disabled>Simpan retur</button>
 </div></div>
 
 <!-- Popup sukses -->
@@ -119,13 +138,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
-  // ====== ISI DUA BARIS INI ======
+  // ====== ISI BARIS INI ======
   const API_URL = 'https://script.google.com/macros/s/AKfycbyN_Cs0obmcm6vxuO9rAg3kk7VnjvDIQvgSxDzGyPpvpu2D5MltLGeDNUFN6fIVHYzLgw/exec'; // URL web app hasil deploy
-  const TOKEN = '420420';                      // sama dengan di Code.gs
   // ================================
 
   const $ = id => document.getElementById(id);
-  let seq = 0, scanner = null;
+  let seq = 0, scanner = null, PIN = '';
 
   function today() {
     const d = new Date(), p = n => String(n).padStart(2, '0');
@@ -180,7 +198,8 @@
 
   function collect() {
     return {
-      token: TOKEN,
+      action: 'submit',
+      pin: PIN,
       noPesanan: $('noPesanan').value.trim(),
       marketplace: $('marketplace').value,
       tglPesanan: $('tglPesanan').value,
@@ -203,6 +222,7 @@
     if (!p.tglMasuk) return showErr('Tanggal masuk gudang wajib diisi.');
     if (p.items.some(i => !i.artikel)) return showErr('Nama artikel wajib diisi di setiap barang.');
 
+    if (!PIN) return showErr('Masukkan PIN dulu.');
     const btn = $('save');
     btn.disabled = true; btn.textContent = 'Menyimpan...';
     try {
@@ -213,14 +233,17 @@
         body: JSON.stringify(p)
       });
       const r = await res.json();
-      if (!r.ok) throw new Error(r.error || 'Gagal menyimpan.');
+      if (!r.ok) {
+        if (/PIN/.test(r.error || '')) lock('PIN ditolak. Masukkan PIN lagi.');
+        throw new Error(r.error || 'Gagal menyimpan.');
+      }
       $('okText').textContent = r.noPesanan + ' (' + r.rows + ' barang)';
       $('okModal').classList.add('open');
       $('okBtn').focus();
     } catch (e) {
       showErr(e.message || 'Gagal menyimpan. Cek koneksi lalu coba lagi.');
     } finally {
-      btn.disabled = false; btn.textContent = 'Simpan retur';
+      btn.disabled = !PIN; btn.textContent = 'Simpan retur';
     }
   }
 
@@ -258,7 +281,63 @@
   $('save').onclick = save;
   $('reset').onclick = resetForm;
 
+  // ===== PIN =====
+  function unlock() {
+    $('app').disabled = false;
+    $('save').disabled = false; $('reset').disabled = false;
+    $('pinBox').querySelector('div').style.display = 'none';
+    $('pinBtn').style.display = 'none';
+    $('lockBtn').style.display = '';
+    $('pinStatus').textContent = 'Form terbuka.';
+    $('noPesanan').focus();
+  }
+  function lock(msg) {
+    PIN = '';
+    try { sessionStorage.removeItem('pin'); } catch (_) {}
+    $('app').disabled = true;
+    $('save').disabled = true; $('reset').disabled = true;
+    $('pinBox').querySelector('div').style.display = '';
+    $('pinBtn').style.display = '';
+    $('lockBtn').style.display = 'none';
+    $('pin').value = '';
+    $('pinStatus').textContent = msg || 'Form terkunci.';
+  }
+  async function verify(pin) {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'verify', pin: pin })
+    });
+    return res.json();
+  }
+  async function tryPin() {
+    const pin = $('pin').value.trim();
+    if (!pin) return;
+    $('pinBtn').disabled = true; $('pinStatus').textContent = 'Memeriksa...';
+    try {
+      const r = await verify(pin);
+      if (!r.ok) throw new Error(r.error || 'PIN salah.');
+      PIN = pin;
+      try { sessionStorage.setItem('pin', pin); } catch (_) {}
+      unlock();
+    } catch (e) {
+      $('pinStatus').textContent = e.message || 'Gagal memeriksa PIN.';
+    } finally { $('pinBtn').disabled = false; }
+  }
+  $('pinBtn').onclick = tryPin;
+  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tryPin(); } });
+  $('lockBtn').onclick = () => lock('Form terkunci.');
+
   resetForm();
+  lock();
+  // buka otomatis kalau PIN masih tersimpan di tab ini (hilang saat tab ditutup)
+  (async () => {
+    let saved = '';
+    try { saved = sessionStorage.getItem('pin') || ''; } catch (_) {}
+    if (!saved) { $('pin').focus(); return; }
+    try { const r = await verify(saved); if (r.ok) { PIN = saved; unlock(); return; } } catch (_) {}
+    lock();
+  })();
 </script>
 </body>
 </html>
