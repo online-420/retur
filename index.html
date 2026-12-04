@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Input Retur</title>
+<style>
+  :root {
+    --bg: #f4f5f2; --card: #ffffff; --ink: #1c2420; --muted: #66706a; --line: #d9ddd7;
+    --accent: #1f6f5b; --accent-ink: #ffffff; --ok: #1f6f5b; --bad: #b3412e;
+    --err-bg: #fbe9e5; --shade: rgba(0,0,0,.5);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151a17; --card: #1f2622; --ink: #e8ece8; --muted: #98a39c; --line: #35403a;
+      --accent: #4fb596; --accent-ink: #0f1a15; --ok: #4fb596; --bad: #e5806d;
+      --err-bg: #3a2420; --shade: rgba(0,0,0,.7);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 110px; }
+  h1 { font-size: 22px; margin: 0 0 16px; font-weight: 600; }
+  fieldset { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 0 0 16px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .full { grid-column: 1 / -1; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, select { width: 100%; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .scan-row { display: flex; gap: 8px; }
+  #noPesanan { font-size: 18px; letter-spacing: .5px; }
+  .item { border-top: 2px solid var(--line); padding-top: 14px; margin-top: 14px; }
+  .item:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 600; }
+  .status { display: flex; gap: 8px; flex-wrap: wrap; }
+  .status label { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); cursor: pointer; }
+  .status input { width: auto; margin: 0; }
+  .status label:has(input:checked) { font-weight: 600; border-color: var(--accent); color: var(--accent); }
+  .status .s-tidak:has(input:checked), .status .s-hilang:has(input:checked) { border-color: var(--bad); color: var(--bad); }
+  button { font: inherit; cursor: pointer; border-radius: 6px; padding: 10px 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.link { border: 0; background: none; color: var(--bad); padding: 4px 8px; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px 16px; }
+  .bar-in { max-width: 720px; margin: 0 auto; display: flex; gap: 10px; justify-content: space-between; }
+  #err { margin: 0 0 16px; padding: 12px 14px; border-radius: 6px; background: var(--err-bg); color: var(--bad); display: none; }
+  .modal { position: fixed; inset: 0; background: var(--shade); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .modal.open { display: flex; }
+  .box { background: var(--card); border-radius: 10px; padding: 24px; width: 100%; max-width: 360px; text-align: center; }
+  .box h2 { margin: 0 0 8px; font-size: 18px; }
+  .box p { margin: 0 0 20px; color: var(--muted); }
+  .box button { width: 100%; }
+  #reader { width: 100%; }
+  @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Input retur</h1>
+  <div id="err" role="alert"></div>
+
+  <fieldset>
+    <legend>Pesanan</legend>
+    <div class="grid">
+      <div class="full">
+        <label for="noPesanan">Nomor pesanan (scan barcode)</label>
+        <div class="scan-row">
+          <input id="noPesanan" autocomplete="off" autocapitalize="characters" inputmode="text" placeholder="Arahkan scanner ke barcode">
+          <button type="button" id="camBtn">Kamera</button>
+        </div>
+      </div>
+      <div>
+        <label for="marketplace">Marketplace</label>
+        <select id="marketplace">
+          <option>Shopee</option><option>Tokopedia</option><option>TikTok Shop</option>
+          <option>Lazada</option><option>Blibli</option>
+        </select>
+      </div>
+      <div>
+        <label for="tglPesanan">Tanggal pesanan dibuat</label>
+        <input id="tglPesanan" type="date">
+      </div>
+      <div class="full">
+        <label for="tglMasuk">Tanggal masuk gudang</label>
+        <input id="tglMasuk" type="date">
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Barang retur</legend>
+    <div id="items"></div>
+    <button type="button" id="addItem" style="margin-top:14px">+ Tambah barang</button>
+  </fieldset>
+</main>
+
+<div class="bar"><div class="bar-in">
+  <button type="button" id="reset">Kosongkan</button>
+  <button type="button" id="save" class="primary">Simpan retur</button>
+</div></div>
+
+<!-- Popup sukses -->
+<div class="modal" id="okModal" role="dialog" aria-modal="true" aria-labelledby="okTitle">
+  <div class="box">
+    <h2 id="okTitle">Retur berhasil disimpan</h2>
+    <p id="okText"></p>
+    <button type="button" class="primary" id="okBtn">OK</button>
+  </div>
+</div>
+
+<!-- Scanner kamera -->
+<div class="modal" id="camModal" role="dialog" aria-modal="true" aria-label="Scan barcode">
+  <div class="box">
+    <div id="reader"></div>
+    <button type="button" id="camClose" style="margin-top:12px">Tutup</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+  // ====== ISI DUA BARIS INI ======
+  const API_URL = 'https://script.google.com/macros/s/XXXXXXXX/exec'; // URL web app hasil deploy
+  const TOKEN = 'GANTI-DENGAN-KODE-RAHASIA-LU';                      // sama dengan di Code.gs
+  // ================================
+
+  const $ = id => document.getElementById(id);
+  let seq = 0, scanner = null;
+
+  function today() {
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  function showErr(t) { const e = $('err'); e.textContent = t; e.style.display = 'block'; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function clearErr() { $('err').style.display = 'none'; }
+
+  function addItem() {
+    const id = ++seq;
+    const div = document.createElement('div');
+    div.className = 'item';
+    div.innerHTML =
+      '<div class="item-head"><span class="ttl"></span><button type="button" class="link rm">Hapus</button></div>' +
+      '<div class="grid">' +
+        '<div class="full"><label>Nama artikel</label><input class="artikel" autocomplete="off"></div>' +
+        '<div><label>Size</label><input class="size" autocomplete="off" autocapitalize="characters"></div>' +
+        '<div><label>Qty</label><input class="qty" type="number" min="1" value="1" inputmode="numeric"></div>' +
+        '<div class="full"><label>Status barang retur</label><div class="status">' +
+          '<label class="s-sesuai"><input type="radio" name="st' + id + '" value="sesuai" checked> Sesuai</label>' +
+          '<label class="s-tidak"><input type="radio" name="st' + id + '" value="tidak"> Tidak sesuai</label>' +
+          '<label class="s-hilang"><input type="radio" name="st' + id + '" value="hilang"> Barang hilang</label>' +
+        '</div></div>' +
+        '<div class="full"><label>Keterangan (opsional)</label><input class="ket" autocomplete="off"></div>' +
+      '</div>';
+    div.querySelector('.rm').onclick = () => { div.remove(); renumber(); };
+    $('items').appendChild(div);
+    renumber();
+    return div;
+  }
+
+  function renumber() {
+    const items = document.querySelectorAll('.item');
+    items.forEach((el, i) => {
+      el.querySelector('.ttl').textContent = 'Barang ' + (i + 1);
+      el.querySelector('.rm').style.visibility = items.length > 1 ? 'visible' : 'hidden';
+    });
+  }
+
+  function resetForm() {
+    clearErr();
+    $('noPesanan').value = '';
+    $('tglPesanan').value = '';
+    $('tglMasuk').value = today();
+    $('marketplace').selectedIndex = 0;
+    $('items').innerHTML = '';
+    addItem();
+    window.scrollTo({ top: 0 });
+    $('noPesanan').focus(); // siap untuk scan berikutnya
+  }
+
+  function collect() {
+    return {
+      token: TOKEN,
+      noPesanan: $('noPesanan').value.trim(),
+      marketplace: $('marketplace').value,
+      tglPesanan: $('tglPesanan').value,
+      tglMasuk: $('tglMasuk').value,
+      items: [...document.querySelectorAll('.item')].map(el => ({
+        artikel: el.querySelector('.artikel').value.trim(),
+        size: el.querySelector('.size').value.trim(),
+        qty: el.querySelector('.qty').value,
+        status: el.querySelector('input[type=radio]:checked').value,
+        ket: el.querySelector('.ket').value.trim()
+      }))
+    };
+  }
+
+  async function save() {
+    clearErr();
+    const p = collect();
+    if (!p.noPesanan) return showErr('Nomor pesanan wajib diisi.');
+    if (!p.tglPesanan) return showErr('Tanggal pesanan wajib diisi.');
+    if (!p.tglMasuk) return showErr('Tanggal masuk gudang wajib diisi.');
+    if (p.items.some(i => !i.artikel)) return showErr('Nama artikel wajib diisi di setiap barang.');
+
+    const btn = $('save');
+    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    try {
+      // text/plain supaya tidak kena preflight CORS di Apps Script
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(p)
+      });
+      const r = await res.json();
+      if (!r.ok) throw new Error(r.error || 'Gagal menyimpan.');
+      $('okText').textContent = r.noPesanan + ' (' + r.rows + ' barang)';
+      $('okModal').classList.add('open');
+      $('okBtn').focus();
+    } catch (e) {
+      showErr(e.message || 'Gagal menyimpan. Cek koneksi lalu coba lagi.');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Simpan retur';
+    }
+  }
+
+  // Tombol OK: tutup popup dan kosongkan semua
+  $('okBtn').onclick = () => { $('okModal').classList.remove('open'); resetForm(); };
+
+  // Scanner fisik (USB/Bluetooth) biasanya mengetik lalu menekan Enter
+  $('noPesanan').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); $('tglPesanan').focus(); }
+  });
+
+  // Scan pakai kamera
+  async function openCam() {
+    $('camModal').classList.add('open');
+    try {
+      scanner = new Html5Qrcode('reader');
+      await scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 260, height: 160 } },
+        txt => { $('noPesanan').value = txt.trim(); closeCam(); $('tglPesanan').focus(); }
+      );
+    } catch (e) {
+      closeCam();
+      showErr('Kamera tidak bisa dibuka. Izinkan akses kamera atau pakai scanner/ketik manual.');
+    }
+  }
+  async function closeCam() {
+    $('camModal').classList.remove('open');
+    if (scanner) { try { await scanner.stop(); scanner.clear(); } catch (_) {} scanner = null; }
+  }
+  $('camBtn').onclick = openCam;
+  $('camClose').onclick = closeCam;
+
+  $('addItem').onclick = () => addItem().querySelector('.artikel').focus();
+  $('save').onclick = save;
+  $('reset').onclick = resetForm;
+
+  resetForm();
+</script>
+</body>
+</html>
