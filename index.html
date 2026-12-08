@@ -165,8 +165,7 @@
           '<button type="button" class="camSku">Kamera</button></div>' +
           '<div class="skuInfo" style="font-size:13px;margin-top:4px"></div></div>' +
         '<div class="full"><label>Nama artikel</label><input class="artikel" autocomplete="off"></div>' +
-        '<div><label>Size</label><input class="size" autocomplete="off" autocapitalize="characters"></div>' +
-        '<div><label>Qty</label><input class="qty" type="number" min="1" value="1" inputmode="numeric"></div>' +
+        '<div class="full"><label>Qty</label><input class="qty" type="number" min="1" value="1" inputmode="numeric"></div>' +
         '<div class="full"><label>Status barang retur</label><div class="status">' +
           '<label class="s-sesuai"><input type="radio" name="st' + id + '" value="sesuai" checked> Sesuai</label>' +
           '<label class="s-tidak"><input type="radio" name="st' + id + '" value="tidak"> Tidak sesuai</label>' +
@@ -216,6 +215,7 @@
       tglPesanan: $('tglPesanan').value,
       tglMasuk: $('tglMasuk').value,
       items: [...document.querySelectorAll('.item')].map(el => ({
+        sku: el.querySelector('.sku').value.trim(),
         artikel: el.querySelector('.artikel').value.trim(),
         qty: el.querySelector('.qty').value,
         status: el.querySelector('input[type=radio]:checked').value,
@@ -277,6 +277,7 @@
         throw new Error(r.error || 'Gagal mencari.');
       }
       div.querySelector('.artikel').value = r.nama;
+      div.querySelector('.qty').focus();
       info.style.color = 'var(--ok)';
       info.textContent = '✓ ' + r.nama;
     } catch (e) {
