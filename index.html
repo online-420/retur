@@ -160,6 +160,10 @@
     div.innerHTML =
       '<div class="item-head"><span class="ttl"></span><button type="button" class="link rm">Hapus</button></div>' +
       '<div class="grid">' +
+              '<div class="full"><label>Scan SKU barang</label>' +
+          '<div class="scan-row"><input class="sku" autocomplete="off" autocapitalize="characters" placeholder="Scan SKU / barcode barang">' +
+          '<button type="button" class="camSku">Kamera</button></div>' +
+          '<div class="skuInfo" style="font-size:13px;margin-top:4px"></div></div>' +
         '<div class="full"><label>Nama artikel</label><input class="artikel" autocomplete="off"></div>' +
         '<div><label>Size</label><input class="size" autocomplete="off" autocapitalize="characters"></div>' +
         '<div><label>Qty</label><input class="qty" type="number" min="1" value="1" inputmode="numeric"></div>' +
@@ -171,6 +175,12 @@
         '<div class="full"><label>Keterangan (opsional)</label><input class="ket" autocomplete="off"></div>' +
       '</div>';
     div.querySelector('.rm').onclick = () => { div.remove(); renumber(); };
+        const skuEl = div.querySelector('.sku');
+    skuEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); lookupSku(div); }
+    });
+    div.querySelector('.camSku').onclick = () =>
+      openCam(txt => { skuEl.value = txt.trim(); lookupSku(div); });
     $('items').appendChild(div);
     renumber();
     return div;
@@ -247,6 +257,35 @@
     }
   }
 
+  async function lookupSku(div) {
+    const skuEl = div.querySelector('.sku');
+    const info = div.querySelector('.skuInfo');
+    const kode = skuEl.value.trim();
+    if (!kode) return;
+    if (!PIN) return showErr('Masukkan PIN dulu.');
+    info.style.color = 'var(--muted)';
+    info.textContent = 'Mencari...';
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'lookup', pin: PIN, kode: kode })
+      });
+      const r = await res.json();
+      if (!r.ok) {
+        if (/PIN/.test(r.error || '')) lock('PIN ditolak. Masukkan PIN lagi.');
+        throw new Error(r.error || 'Gagal mencari.');
+      }
+      div.querySelector('.artikel').value = r.nama;
+      info.style.color = 'var(--ok)';
+      info.textContent = '✓ ' + r.nama;
+      div.querySelector('.size').focus();
+    } catch (e) {
+      info.style.color = 'var(--bad)';
+      info.textContent = e.message || 'Gagal mencari. Cek koneksi.';
+    }
+  }
+  
   // Tombol OK: tutup popup dan kosongkan semua
   $('okBtn').onclick = () => { $('okModal').classList.remove('open'); resetForm(); };
 
@@ -256,14 +295,14 @@
   });
 
   // Scan pakai kamera
-  async function openCam() {
+   async function openCam(onResult) {
     $('camModal').classList.add('open');
     try {
       scanner = new Html5Qrcode('reader');
       await scanner.start(
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 260, height: 160 } },
-        txt => { $('noPesanan').value = txt.trim(); closeCam(); $('tglPesanan').focus(); }
+        txt => { closeCam(); onResult(txt); }
       );
     } catch (e) {
       closeCam();
@@ -274,7 +313,11 @@
     $('camModal').classList.remove('open');
     if (scanner) { try { await scanner.stop(); scanner.clear(); } catch (_) {} scanner = null; }
   }
-  $('camBtn').onclick = openCam;
+    $('camBtn').onclick = () => openCam(txt => {
+    $('noPesanan').value = txt.trim();
+    $('tglPesanan').focus();
+  });
+  
   $('camClose').onclick = closeCam;
 
   $('addItem').onclick = () => addItem().querySelector('.artikel').focus();
