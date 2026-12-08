@@ -176,6 +176,7 @@
       '</div>';
     div.querySelector('.rm').onclick = () => { div.remove(); renumber(); };
         const skuEl = div.querySelector('.sku');
+        skuEl.addEventListener('change', () => lookupSku(div));
     skuEl.addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); lookupSku(div); }
     });
