@@ -83,7 +83,7 @@
     <legend>Pesanan</legend>
     <div class="grid">
       <div class="full">
-        <label for="noPesanan">Nomor pesanan (scan barcode)</label>
+        <label for="noPesanan">No Resi (scan barcode)</label>
         <div class="scan-row">
           <input id="noPesanan" autocomplete="off" autocapitalize="characters" inputmode="text" placeholder="Arahkan scanner ke barcode">
           <button type="button" id="camBtn">Kamera</button>
@@ -211,13 +211,12 @@
     return {
       action: 'submit',
       pin: PIN,
-      noPesanan: $('noPesanan').value.trim(),
+      noResi: $('noPesanan').value.trim(),
       marketplace: $('marketplace').value,
       tglPesanan: $('tglPesanan').value,
       tglMasuk: $('tglMasuk').value,
       items: [...document.querySelectorAll('.item')].map(el => ({
         artikel: el.querySelector('.artikel').value.trim(),
-        size: el.querySelector('.size').value.trim(),
         qty: el.querySelector('.qty').value,
         status: el.querySelector('input[type=radio]:checked').value,
         ket: el.querySelector('.ket').value.trim()
@@ -228,7 +227,7 @@
   async function save() {
     clearErr();
     const p = collect();
-    if (!p.noPesanan) return showErr('Nomor pesanan wajib diisi.');
+    if (!p.noResi) return showErr('No Resi wajib diisi.');
     if (!p.tglPesanan) return showErr('Tanggal pesanan wajib diisi.');
     if (!p.tglMasuk) return showErr('Tanggal masuk gudang wajib diisi.');
     if (p.items.some(i => !i.artikel)) return showErr('Nama artikel wajib diisi di setiap barang.');
@@ -248,7 +247,7 @@
         if (/PIN/.test(r.error || '')) lock('PIN ditolak. Masukkan PIN lagi.');
         throw new Error(r.error || 'Gagal menyimpan.');
       }
-      $('okText').textContent = r.noPesanan + ' (' + r.rows + ' barang)';
+      $('okText').textContent = r.noResi + ' (' + r.rows + ' barang)';
       $('okModal').classList.add('open');
       $('okBtn').focus();
     } catch (e) {
@@ -280,7 +279,6 @@
       div.querySelector('.artikel').value = r.nama;
       info.style.color = 'var(--ok)';
       info.textContent = '✓ ' + r.nama;
-      div.querySelector('.size').focus();
     } catch (e) {
       info.style.color = 'var(--bad)';
       info.textContent = e.message || 'Gagal mencari. Cek koneksi.';
