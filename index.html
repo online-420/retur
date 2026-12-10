@@ -56,7 +56,10 @@
   .box h2 { margin: 0 0 8px; font-size: 18px; }
   .box p { margin: 0 0 20px; color: var(--muted); }
   .box button { width: 100%; }
-  #reader { width: 100%; }
+  #reader { width: 100%; border-radius: 6px; overflow: hidden; }
+  .box.wide { max-width: 420px; }
+  .box.wide p { margin-bottom: 12px; }
+  .hint { font-size: 12px; margin-top: 4px; min-height: 16px; color: var(--muted); }
   @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -129,8 +132,17 @@
 </div>
 
 <!-- Scanner kamera -->
-<div class="modal" id="camModal" role="dialog" aria-modal="true" aria-label="Scan barcode">
-  <div class="box">
+<div class="modal" id="camModal" role="dialog" aria-modal="true" aria-labelledby="camTitle">
+  <div class="box wide">
+    <h2 id="camTitle">Scan Barcode</h2>
+    <p>Arahkan kamera ke barcode.</p>
+    <div style="text-align:left;margin-bottom:12px">
+      <label for="camSelect" style="margin-top:0">Pilih Kamera</label>
+      <select id="camSelect" disabled>
+        <option value="">Otomatis (kamera belakang)</option>
+      </select>
+      <div class="hint" id="camInfo"></div>
+    </div>
     <div id="reader"></div>
     <button type="button" id="camClose" style="margin-top:12px">Tutup</button>
   </div>
@@ -294,30 +306,118 @@
     if (e.key === 'Enter') { e.preventDefault(); $('tglPesanan').focus(); }
   });
 
-  // Scan pakai kamera
-   async function openCam(onResult) {
-    $('camModal').classList.add('open');
+  // ---------- Scan pakai kamera ----------
+  let scanCb = null;
+  const scanCfg = { fps: 10, qrbox: { width: 260, height: 160 } };
+  const getSavedCam = () => { try { return localStorage.getItem('retur_camera') || ''; } catch (e) { return ''; } };
+  const setSavedCam = id => { try { if (id) localStorage.setItem('retur_camera', id); else localStorage.removeItem('retur_camera'); } catch (e) {} };
+
+  function onScanOk(txt) {
+    const cb = scanCb;
+    if (!cb) return;
+    scanCb = null;
+    closeCam();
+    cb(txt);
+  }
+
+  async function stopCamera() {
+    const s = scanner; scanner = null;
+    if (!s) return;
+    try { await s.stop(); } catch (_) {}
+    try { s.clear(); } catch (_) {}
+  }
+
+  // Aktifkan autofokus kontinu (kalau didukung kamera/browser)
+  async function enableAutofocus(s) {
     try {
-      scanner = new Html5Qrcode('reader');
-      await scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 260, height: 160 } },
-        txt => { closeCam(); onResult(txt); }
-      );
+      const caps = s.getRunningTrackCapabilities ? s.getRunningTrackCapabilities() : null;
+      const modes = caps && caps.focusMode;
+      if (modes && modes.indexOf('continuous') !== -1) {
+        await s.applyVideoConstraints({ advanced: [{ focusMode: 'continuous' }] });
+      }
+    } catch (_) {}
+  }
+
+  async function startWith(constraint) {
+    const F = Html5QrcodeSupportedFormats;
+    const s = new Html5Qrcode('reader', {
+      formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.QR_CODE],
+      useBarCodeDetectorIfSupported: true, verbose: false
+    });
+    await s.start(constraint, scanCfg, onScanOk, () => {});
+    scanner = s;
+    await enableAutofocus(s);
+  }
+
+  // Pakai kamera pilihan tersimpan; kalau tidak ada / gagal -> otomatis (belakang)
+  async function startCamera() {
+    await stopCamera();
+    const saved = getSavedCam();
+    try {
+      await startWith(saved ? { deviceId: { exact: saved } } : { facingMode: 'environment' });
     } catch (e) {
-      closeCam();
-      showErr('Kamera tidak bisa dibuka. Izinkan akses kamera atau pakai scanner/ketik manual.');
+      if (!saved) throw e;
+      setSavedCam('');
+      await startWith({ facingMode: 'environment' });
     }
+    if (!$('camModal').classList.contains('open')) { await stopCamera(); return; }
+    await loadCams();
   }
-  async function closeCam() {
+
+  async function loadCams() {
+    const sel = $('camSelect');
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      sel.innerHTML = '<option value="">Otomatis (kamera belakang)</option>';
+      devs.forEach((d, i) => {
+        const o = document.createElement('option');
+        o.value = d.deviceId; o.textContent = d.label || ('Kamera ' + (i + 1));
+        sel.appendChild(o);
+      });
+      const saved = getSavedCam();
+      sel.value = saved;
+      if (sel.value !== saved) sel.value = '';
+      let aktif = '';
+      try {
+        const id = scanner.getRunningTrackSettings().deviceId;
+        const d = devs.find(x => x.deviceId === id);
+        if (d && d.label) aktif = 'Aktif: ' + d.label + '. ';
+      } catch (_) {}
+      $('camInfo').textContent = aktif + 'Pilihan disimpan di HP ini.';
+    } catch (_) {}
+    sel.disabled = false;
+  }
+
+  function camFail(err) {
+    closeCam();
+    showErr('Kamera tidak bisa dibuka: ' + (err && err.message ? err.message : err) + '. Izinkan akses kamera atau pakai scanner/ketik manual.');
+  }
+
+  function openCam(onResult) {
+    if (!window.Html5Qrcode) { showErr('Library scanner belum termuat. Cek koneksi internet.'); return; }
+    clearErr();
+    scanCb = onResult;
+    $('camSelect').disabled = true;
+    $('camModal').classList.add('open');
+    startCamera().catch(camFail);
+  }
+  function closeCam() {
     $('camModal').classList.remove('open');
-    if (scanner) { try { await scanner.stop(); scanner.clear(); } catch (_) {} scanner = null; }
+    scanCb = null;
+    stopCamera();
   }
-    $('camBtn').onclick = () => openCam(txt => {
+  $('camSelect').onchange = async () => {
+    const sel = $('camSelect');
+    setSavedCam(sel.value);   // '' = otomatis
+    sel.disabled = true;
+    try { await startCamera(); } catch (err) { camFail(err); }
+  };
+
+  $('camBtn').onclick = () => openCam(txt => {
     $('noPesanan').value = txt.trim();
     $('tglPesanan').focus();
   });
-  
+
   $('camClose').onclick = closeCam;
 
   $('addItem').onclick = () => addItem().querySelector('.sku').focus();
